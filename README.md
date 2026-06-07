@@ -4,10 +4,11 @@
 
 TalentLens AI is a hybrid AI-powered candidate ranking system that combines rule-based scoring with semantic embeddings to identify the best-fit candidates for specialized AI/ML roles. 
 
+This submission is aligned to the hackathon prompt: it includes a working backend ranking pipeline, a React frontend dashboard, a documented approach PDF, and a ranked candidate output. 
+
 **Submission includes:**
 - **GitHub Repository**: Complete working code, frontend, and backend
-- **Approach PDF**: [APPROACH.pdf](APPROACH.pdf) — detailed explanation of the ranking algorithm and methodology
- - **Approach PDF**: [APPROACH.pdf](ai-candidate-ranker/Frontend/src/APPROACH.pdf) — detailed explanation of the ranking algorithm and methodology
+- **Approach PDF**: [APPROACH.pdf](ai-candidate-ranker/Frontend/src/APPROACH.pdf) — detailed explanation of the ranking algorithm and methodology
 - **Ranked Output**: `output/submission.csv` — top 100 ranked candidates
 
 ---
@@ -24,12 +25,14 @@ The system processes candidate data, assigns a relevance score, and generates a 
 
 The code uses the provided dataset and job description to compute candidate fit.
 - Candidate data: `ai-candidate-ranker/data/candidates.jsonl`
-- Job description: `ai-candidate-ranker/data/job_description.docx`
+- Job description: `ai-candidate-ranker/data/job_description.txt`
 - Generated ranked output: `output/submission.csv`
 
 Challenge dataset link:
 
 [Click Here](https://drive.google.com/file/d/1MfD47XvVdRKBGRAyzGOxDCEf2ve96Jjo/view?usp=drive_link)
+
+This repository includes the ranking code, frontend dashboard, and the approach PDF stored at `ai-candidate-ranker/Frontend/src/APPROACH.pdf`.
 
 The backend ranking algorithm reads the job description file and weights candidates based on relevance to the role, including retrieval, embeddings, ranking, LLM, product, startup, and production deployment signals.
 
