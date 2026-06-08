@@ -2,6 +2,15 @@ import json
 import re
 import zipfile
 from pathlib import Path
+import numpy as np
+from sklearn.metrics.pairwise import cosine_similarity
+
+try:
+    from sentence_transformers import SentenceTransformer
+    HAS_EMBEDDINGS = True
+except ImportError:
+    HAS_EMBEDDINGS = False
+    print("Warning: sentence-transformers not installed. Using rule-based ranking only.")
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
@@ -109,8 +118,48 @@ def load_job_description_text():
 
 job_description = load_job_description_text()
 
+# ------------------
+# EMBEDDING MODEL SETUP
+# ------------------
 
-def candidate_text(profile, skills, history):
+embedding_model = None
+job_embedding = None
+
+if HAS_EMBEDDINGS:
+    try:
+        print("Loading embedding model...")
+        embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
+        print("Embedding model loaded successfully.")
+        
+        # Compute job description embedding
+        if job_description:
+            job_embedding = embedding_model.encode(job_description, convert_to_numpy=True)
+    except Exception as e:
+        print(f"Error loading embedding model: {e}")
+        HAS_EMBEDDINGS = False
+
+
+def compute_semantic_similarity(candidate_text_unit):
+    """Compute semantic similarity between candidate and job description."""
+    if not HAS_EMBEDDINGS or embedding_model is None or job_embedding is None:
+        return 0
+    
+    if not candidate_text_unit or len(candidate_text_unit.strip()) == 0:
+        return 0
+    
+    try:
+        candidate_embedding = embedding_model.encode(candidate_text_unit, convert_to_numpy=True)
+        similarity = cosine_similarity(
+            [job_embedding],
+            [candidate_embedding]
+        )[0][0]
+        # Scale similarity from [-1, 1] to [0, 100]
+        return max(0, (similarity + 1) * 50)
+    except Exception as e:
+        print(f"Error computing similarity: {e}")
+        return 0
+
+
     history_text = []
     for job in history:
         history_text.append(job.get("title", ""))
@@ -279,13 +328,33 @@ with open(INPUT_FILE, "r", encoding="utf-8") as f:
 
         score += min(appearances / 20, 15)
 
+        # ------------------
+        # SEMANTIC SIMILARITY
+        # ------------------
+
+        candidate_content = candidate_text(profile, skills, history)
+        semantic_score = compute_semantic_similarity(candidate_content)
+
+        # Normalize semantic score to 0-50 scale
+        semantic_score_normalized = semantic_score * 0.5
+
+        # ------------------
+        # FINAL SCORE (Rule-based + Semantic)
+        # ------------------
+
+        rule_score = score
+        final_score = round(rule_score + semantic_score_normalized, 2)
+
         results.append({
             "candidate_id": candidate["candidate_id"],
-            "score": round(score, 2),
+            "score": final_score,
             "title": profile.get(
                 "current_title",
                 "Unknown"
             ),
+            "rule_score": round(rule_score, 2),
+            "semantic_score": round(semantic_score_normalized, 2),
+            "final_score": final_score,
         })
 
 # ------------------
@@ -298,12 +367,13 @@ results.sort(
 )
 
 print("\nTOP 20 CANDIDATES\n")
+print(f"{'Rank':<6} {'Candidate ID':<30} {'Title':<30} {'Rule Score':<12} {'Semantic':<12} {'Final Score':<12}")
+print("-" * 102)
 
 for i, c in enumerate(results[:20], start=1):
     print(
-        f"{i}. {c['candidate_id']} | "
-        f"{c['title']} | "
-        f"Score={c['score']}"
+        f"{i:<6} {c['candidate_id']:<30} {c['title'][:30]:<30} "
+        f"{c['rule_score']:<12.2f} {c['semantic_score']:<12.2f} {c['final_score']:<12.2f}"
     )
 
 # ------------------
@@ -316,7 +386,7 @@ with open(
     encoding="utf-8"
 ) as f:
 
-    f.write("candidate_id,rank,score\n")
+    f.write("candidate_id,rank,score,rule_score,semantic_score\n")
 
     for rank, c in enumerate(
         results[:TOP_K],
@@ -325,7 +395,11 @@ with open(
         f.write(
             f"{c['candidate_id']},"
             f"{rank},"
-            f"{c['score']}\n"
+            f"{c['final_score']},"
+            f"{c['rule_score']},"
+            f"{c['semantic_score']}\n"
         )
 
 print(f"\n{OUTPUT_FILE} generated successfully.")
+if HAS_EMBEDDINGS:
+    print("✓ Embeddings enabled: Semantic similarity scores included")
