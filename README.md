@@ -382,7 +382,7 @@ python rank_candidates.py
 **Output**: This generates `output/submission.csv` with rankings, rule scores, and semantic scores.
 
 ```
-TOP 20 CANDIDATES
+
 
 Rank   Candidate ID                   Title                          Rule Score   Semantic      Final Score  
 -------------------------------------------------------------------------------------------------------
